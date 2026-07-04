@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Console — Exam Countdown & Target Tracker</title>
+<style>
+  :root{
+    --bg:#12161d;
+    --surface:#1a212c;
+    --surface2:#212a37;
+    --border:#2c3644;
+    --text:#eceff3;
+    --text-muted:#8996a8;
+    --accent:#f2a93b;
+    --accent-dim:rgba(242,169,59,0.16);
+    --ember:#e2574c;
+    --ember-dim:rgba(226,87,76,0.16);
+    --success:#4ecb8d;
+    --success-dim:rgba(78,203,141,0.14);
+    --font-display: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+    --font-mono: 'SF Mono', 'Courier New', Consolas, monospace;
+    --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    background-image:
+      radial-gradient(circle at 15% 0%, rgba(242,169,59,0.06), transparent 40%),
+      radial-gradient(circle at 85% 100%, rgba(226,87,76,0.05), transparent 45%);
+    color:var(--text);
+    font-family:var(--font-body);
+    min-height:100vh;
+    padding:28px 16px 60px;
+  }
+
+  .wrap{max-width:920px;margin:0 auto;}
+
+  .brand{
+    display:flex;align-items:baseline;justify-content:space-between;
+    margin-bottom:22px;flex-wrap:wrap;gap:8px;
+  }
+  .brand h1{
+    font-family:var(--font-display);
+    font-size:22px;font-weight:700;letter-spacing:0.3px;margin:0;
+  }
+  .brand h1 span{color:var(--accent);}
+  .brand .tagline{color:var(--text-muted);font-size:12.5px;font-family:var(--font-mono);}
+
+  /* ===== TICKET / ADMIT CARD ===== */
+  .ticket{
+    position:relative;
+    display:grid;
+    grid-template-columns:150px 1px 1fr;
+    background:linear-gradient(155deg,var(--surface),var(--surface2));
+    border:1px solid var(--border);
+    border-radius:14px;
+    overflow:visible;
+    box-shadow:0 20px 40px -20px rgba(0,0,0,0.6);
+    margin-bottom:22px;
+  }
+  .ticket-stub{
+    padding:20px 16px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:6px;text-align:center;
+  }
+  .flame{font-size:26px;line-height:1;}
+  .streak-num{font-family:var(--font-mono);font-size:26px;font-weight:700;color:var(--ember);}
+  .streak-label{font-size:10px;text-transform:uppercase;letter-spacing:1.4px;color:var(--text-muted);}
+
+  .ticket-divider{
+    position:relative;
+    background:repeating-linear-gradient(to bottom, var(--border) 0 6px, transparent 6px 14px);
+  }
+  .ticket-divider::before, .ticket-divider::after{
+    content:"";position:absolute;left:50%;transform:translateX(-50%);
+    width:22px;height:22px;background:var(--bg);border-radius:50%;
+  }
+  .ticket-divider::before{top:-11px;}
+  .ticket-divider::after{bottom:-11px;}
+
+  .ticket-main{
+    padding:18px 24px;
+    display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;
+  }
+  .countdown-block .eyebrow{
+    font-size:10px;text-transform:uppercase;letter-spacing:1.8px;color:var(--accent);
+    font-family:var(--font-mono);margin-bottom:4px;
+  }
+  .countdown-block .days{
+    font-family:var(--font-display);font-size:44px;font-weight:700;line-height:1;
+  }
+  .countdown-block .days small{font-size:16px;font-weight:400;color:var(--text-muted);margin-left:6px;}
+  .countdown-block .exam-date{color:var(--text-muted);font-size:12.5px;margin-top:6px;}
+  .countdown-block .exam-date input{
+    background:transparent;border:none;border-bottom:1px dashed var(--border);
+    color:var(--text-muted);font-family:var(--font-mono);font-size:12.5px;padding:2px 0;
+  }
+  .countdown-block .exam-date input:focus{outline:none;border-color:var(--accent);color:var(--text);}
+
+  .milestone-block{min-width:180px;}
+  .milestone-block .m-label{font-size:11px;color:var(--text-muted);margin-bottom:6px;font-family:var(--font-mono);}
+  .milestone-bar{
+    width:180px;height:8px;border-radius:5px;background:var(--surface);
+    border:1px solid var(--border);overflow:hidden;
+  }
+  .milestone-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--ember));border-radius:5px;transition:width .4s ease;}
+  .milestone-block .m-sub{font-size:11px;color:var(--text-muted);margin-top:6px;}
+
+  /* ===== GRID PANELS ===== */
+  .grid{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;}
+  @media (max-width:760px){.grid{grid-template-columns:1fr;} .ticket{grid-template-columns:110px 1px 1fr;}}
+
+  .panel{
+    background:var(--surface);border:1px solid var(--border);border-radius:14px;
+    padding:20px;margin-bottom:18px;
+  }
+  .panel h2{
+    font-family:var(--font-display);font-size:15px;margin:0 0 14px;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .panel h2 .count{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);font-weight:400;}
+
+  /* target add row */
+  .add-row{display:flex;gap:8px;margin-bottom:16px;}
+  .add-row input[type=text]{
+    flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+    padding:10px 12px;color:var(--text);font-family:var(--font-body);font-size:13.5px;
+  }
+  .add-row input[type=text]:focus{outline:none;border-color:var(--accent);}
+  .add-row button{
+    background:var(--accent);color:#1a1206;border:none;border-radius:8px;
+    padding:0 16px;font-weight:700;font-size:13px;cursor:pointer;
+  }
+  .add-row button:hover{filter:brightness(1.08);}
+
+  .target-list{display:flex;flex-direction:column;gap:8px;}
+  .target-item{
+    display:flex;align-items:center;gap:10px;
+    background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;
+  }
+  .target-item.done{border-color:var(--success);background:var(--success-dim);}
+  .chk{
+    width:19px;height:19px;border-radius:6px;border:1.5px solid var(--border);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;
+    font-size:12px;color:transparent;
+  }
+  .chk.checked{background:var(--success);border-color:var(--success);color:#0d1a12;}
+  .t-name{flex:1;font-size:13.5px;}
+  .target-item.done .t-name{text-decoration:line-through;color:var(--text-muted);}
+  .t-timer{
+    font-family:var(--font-mono);font-size:13px;color:var(--text-muted);min-width:64px;text-align:right;
+  }
+  .t-timer.running{color:var(--accent);}
+  .t-btn{
+    border:1px solid var(--border);background:transparent;color:var(--text);
+    width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:12px;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  }
+  .t-btn.play{color:var(--success);}
+  .t-btn.pause{color:var(--accent);border-color:var(--accent);}
+  .t-btn.del{color:var(--ember);}
+  .t-btn:hover{filter:brightness(1.2);}
+  .empty-note{color:var(--text-muted);font-size:12.5px;padding:8px 2px;}
+
+  /* score + motivation */
+  .score-row{display:flex;align-items:center;gap:16px;margin-bottom:10px;}
+  .score-ring{
+    width:64px;height:64px;border-radius:50%;flex-shrink:0;
+    background:conic-gradient(var(--accent) calc(var(--pct)*1%), var(--surface2) 0);
+    display:flex;align-items:center;justify-content:center;position:relative;
+  }
+  .score-ring::before{
+    content:"";position:absolute;inset:6px;border-radius:50%;background:var(--surface);
+  }
+  .score-ring span{position:relative;font-family:var(--font-mono);font-weight:700;font-size:13.5px;}
+  .motivation{font-size:13px;color:var(--text-muted);line-height:1.5;}
+
+  .stat-line{
+    display:flex;justify-content:space-between;align-items:baseline;
+    padding:9px 0;border-bottom:1px dashed var(--border);
+  }
+  .stat-line:last-child{border-bottom:none;}
+  .stat-line .label{font-size:12.5px;color:var(--text-muted);}
+  .stat-line .value{font-family:var(--font-mono);font-size:15px;font-weight:700;}
+
+  /* weekly chart */
+  .week-chart{display:flex;align-items:flex-end;gap:8px;height:110px;margin-top:6px;}
+  .week-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;}
+  .week-bar{width:100%;max-width:26px;border-radius:5px 5px 3px 3px;background:var(--surface2);border:1px solid var(--border);transition:height .3s ease;}
+  .week-bar.today{background:linear-gradient(180deg,var(--accent),var(--ember));border-color:transparent;}
+  .week-col .wd{font-size:10px;color:var(--text-muted);font-family:var(--font-mono);}
+
+  .footer-row{display:flex;justify-content:space-between;align-items:center;margin-top:6px;color:var(--text-muted);font-size:11.5px;}
+  .reset-link{background:none;border:none;color:var(--text-muted);text-decoration:underline;cursor:pointer;font-size:11.5px;font-family:var(--font-body);}
+  .reset-link:hover{color:var(--ember);}
+
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:var(--surface2);border:1px solid var(--accent);color:var(--text);
+    padding:12px 20px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;
+    transition:all .35s ease;box-shadow:0 12px 30px -10px rgba(0,0,0,0.6);z-index:50;
+    font-family:var(--font-mono);
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* ===== SUBJECT CARDS ===== */
+  .subject-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+  .subject-card{
+    background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+    padding:12px 14px;display:flex;flex-direction:column;gap:8px;
+    transition:border-color .3s ease, background .3s ease;
+  }
+  .subject-card.completed{border-color:var(--success);background:var(--success-dim);}
+  .subject-card.studying{border-color:var(--accent);}
+  .subject-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .subject-name{font-family:var(--font-display);font-size:14.5px;font-weight:700;}
+  .subject-status{font-size:9.5px;text-transform:uppercase;letter-spacing:1.2px;font-family:var(--font-mono);color:var(--text-muted);white-space:nowrap;}
+  .subject-status.studying{color:var(--accent);}
+  .subject-status.completed{color:var(--success);}
+  .subject-topic-input{
+    background:transparent;border:none;border-bottom:1px dashed var(--border);
+    color:var(--text);font-size:12.5px;font-family:var(--font-body);padding:3px 0;width:100%;
+  }
+  .subject-topic-input::placeholder{color:var(--text-muted);}
+  .subject-topic-input:focus{outline:none;border-color:var(--accent);}
+  .subject-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .subject-timer{font-family:var(--font-mono);font-size:14.5px;font-weight:700;color:var(--text-muted);}
+  .subject-timer.live{color:var(--accent);}
+  .subject-actions{display:flex;gap:6px;}
+  .t-btn.complete{color:var(--success);}
+  .t-btn.complete:hover{border-color:var(--success);}
+
+  /* ===== CURRENT SESSION CARD ===== */
+  .session-live{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px;color:var(--text);}
+  .session-dot{width:9px;height:9px;border-radius:50%;background:var(--success);box-shadow:0 0 8px var(--success);animation:pulse 1.6s infinite;flex-shrink:0;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+  .session-empty{color:var(--text-muted);font-size:13px;}
+  .session-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin-bottom:12px;}
+  .session-field .sf-label{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-family:var(--font-mono);margin-bottom:3px;}
+  .session-field .sf-value{font-size:14px;font-weight:600;}
+  .session-actions{display:flex;gap:8px;}
+  .focus-btn{
+    background:var(--surface2);border:1px solid var(--border);color:var(--text);
+    padding:9px 16px;border-radius:8px;font-size:13px;cursor:pointer;font-family:var(--font-body);
+    display:flex;align-items:center;justify-content:center;gap:8px;flex:1;
+  }
+  .focus-btn:hover{filter:brightness(1.15);}
+  .focus-btn.primary{background:var(--success-dim);border-color:var(--success);color:var(--success);}
+
+  /* ===== FOCUS MODE ===== */
+  .dashboard-fade{transition:opacity .4s ease;}
+  .dashboard-fade.hidden{opacity:0;pointer-events:none;}
+  .focus-overlay{
+    position:fixed;inset:0;background:#0a0d12;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    opacity:0;pointer-events:none;transition:opacity .4s ease;z-index:100;padding:20px;
+  }
+  .focus-overlay.show{opacity:1;pointer-events:auto;}
+  .focus-exit{
+    position:fixed;top:24px;left:28px;background:none;border:none;color:var(--text-muted);
+    font-size:13px;cursor:pointer;font-family:var(--font-mono);
+  }
+  .focus-exit:hover{color:var(--text);}
+  .focus-subject-name{
+    font-family:var(--font-display);font-weight:700;letter-spacing:2px;color:var(--text);
+    font-size:clamp(28px,7vw,44px);text-align:center;
+  }
+  .focus-topic-label,.focus-timer-label{
+    font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);
+    font-family:var(--font-mono);text-align:center;
+  }
+  .focus-topic-label{margin-top:18px;}
+  .focus-topic-value{font-size:17px;color:var(--accent);margin-top:4px;text-align:center;}
+  .focus-timer-label{margin-top:32px;}
+  .focus-timer{
+    font-family:var(--font-mono);font-weight:700;color:var(--text);letter-spacing:1px;
+    font-size:clamp(44px,12vw,72px);margin-top:6px;text-align:center;
+  }
+  .focus-actions{display:flex;gap:14px;margin-top:36px;}
+  .focus-actions .focus-btn{flex:none;padding:12px 22px;font-size:14px;}
+  @media (max-width:760px){.subject-grid{grid-template-columns:1fr;} .session-grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="wrap dashboard-fade" id="dashboard">
+
+  <div class="brand">
+    <h1>Study<span>·</span>Console</h1>
+    <div class="tagline">offline · private · runs entirely on this device</div>
+  </div>
+
+  <!-- TICKET -->
+  <div class="ticket">
+    <div class="ticket-stub">
+      <div class="flame" id="flameIcon">🔥</div>
+      <div class="streak-num" id="streakNum">0</div>
+      <div class="streak-label">day streak</div>
+    </div>
+    <div class="ticket-divider"></div>
+    <div class="ticket-main">
+      <div class="countdown-block">
+        <div class="eyebrow">Time remaining</div>
+        <div class="days" id="daysLeft">--<small>days to go</small></div>
+        <div class="exam-date">Exam day: <input type="date" id="examDateInput"></div>
+      </div>
+      <div class="milestone-block">
+        <div class="m-label" id="milestoneLabel">0h / 100h milestone</div>
+        <div class="milestone-bar"><div class="milestone-bar-fill" id="milestoneFill" style="width:0%"></div></div>
+        <div class="m-sub" id="milestoneSub">Total studied: 0h 0m</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT: TARGETS -->
+    <div>
+      <div class="panel">
+        <h2>Today's subjects <span class="count" id="subjectCount">0/8 done</span></h2>
+        <div class="subject-grid" id="subjectGrid"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: STATS -->
+    <div>
+      <div class="panel">
+        <h2>Current session</h2>
+        <div id="sessionCardBody"><div class="session-empty">No active study session.</div></div>
+      </div>
+
+      <div class="panel">
+        <h2>Today's score</h2>
+        <div class="score-row">
+          <div class="score-ring" id="scoreRing" style="--pct:0;"><span id="scorePct">0%</span></div>
+          <div class="motivation" id="motivationText">Pick a subject and get moving.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Hours studied</h2>
+        <div class="stat-line"><span class="label">Today</span><span class="value" id="todayHours">0h 0m</span></div>
+        <div class="stat-line"><span class="label">This week</span><span class="value" id="weekHours">0h 0m</span></div>
+        <div class="stat-line"><span class="label">All time</span><span class="value" id="allHours">0h 0m</span></div>
+      </div>
+
+      <div class="panel">
+        <h2>This week</h2>
+        <div class="week-chart" id="weekChart"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-row">
+    <span>Data lives only in this browser's local storage.</span>
+    <button class="reset-link" id="resetBtn">Reset all data</button>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="focus-overlay" id="focusOverlay">
+  <button class="focus-exit" id="focusExitBtn">← Exit Dashboard</button>
+  <div class="focus-subject-name" id="focusSubjectName">AUDIT</div>
+  <div class="focus-topic-label">Today's Topic</div>
+  <div class="focus-topic-value" id="focusTopicValue">—</div>
+  <div class="focus-timer-label">Elapsed Time</div>
+  <div class="focus-timer" id="focusTimer">00:00:00</div>
+  <div class="focus-actions">
+    <button class="focus-btn" id="focusPauseBtn">⏸ Pause</button>
+    <button class="focus-btn primary" id="focusFinishBtn">✓ Finish Session</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'studyConsoleData_v2';
+  const STREAK_THRESHOLD = 70; // % of subjects done for a day to count toward streak
+  const MILESTONE_STEP = 100 * 3600; // 100 hours in seconds
+  const SUBJECTS = ['Audit','Costing','FM','SM','Accounts','Law','DT','IDT'];
+
+  function todayStr(d){
+    d = d || new Date();
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function addDays(dateStr, n){
+    const d = new Date(dateStr+'T00:00:00');
+    d.setDate(d.getDate()+n);
+    return todayStr(d);
+  }
+  function uid(){ return Math.random().toString(36).slice(2,9); }
+
+  function loadState(){
+    let raw = null;
+    try{ raw = localStorage.getItem(STORAGE_KEY); }catch(e){}
+    if(raw){
+      try{ return JSON.parse(raw); }catch(e){}
+    }
+    return {
+      examDate: '2026-09-01',
+      days: {},
+      lastMilestoneNotified: 0
+    };
+  }
+  function saveState(){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){
+      console.error('Could not save to localStorage', e);
+    }
+  }
+
+  let state = loadState();
+  let subjectEls = {};        // cached DOM refs per subject, built once per day
+  let focusSubject = null;    // subject name currently shown in Focus Mode, or null
+  let lastDs = null;          // last date string we built the subject grid for
+
+  function getDay(dateStr){
+    if(!state.days[dateStr]) state.days[dateStr] = { subjects: {} };
+    const day = state.days[dateStr];
+    if(!day.subjects) day.subjects = {};
+    SUBJECTS.forEach(name=>{
+      if(!day.subjects[name]){
+        day.subjects[name] = { topic:'', seconds:0, status:'not-started', running:false, startedAt:null };
+      }
+    });
+    return day;
+  }
+
+  // ---- timer helpers ----
+  function liveSeconds(t){
+    let s = t.seconds || 0;
+    if(t.running && t.startedAt){
+      s += (Date.now() - t.startedAt)/1000;
+    }
+    return s;
+  }
+  function stopAllTimersExcept(day, exceptName){
+    Object.keys(day.subjects).forEach(name=>{
+      const s = day.subjects[name];
+      if(s.running && name!==exceptName){
+        s.seconds = liveSeconds(s);
+        s.running = false;
+        s.startedAt = null;
+      }
+    });
+  }
+
+  function formatHM(totalSeconds){
+    const h = Math.floor(totalSeconds/3600);
+    const m = Math.floor((totalSeconds%3600)/60);
+    return h+'h '+m+'m';
+  }
+  function formatTimer(totalSeconds){
+    totalSeconds = Math.floor(totalSeconds);
+    const h = Math.floor(totalSeconds/3600);
+    const m = Math.floor((totalSeconds%3600)/60);
+    const s = totalSeconds%60;
+    if(h>0) return h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+    return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  }
+  function formatTimerFull(totalSeconds){
+    totalSeconds = Math.floor(totalSeconds);
+    const h = Math.floor(totalSeconds/3600);
+    const m = Math.floor((totalSeconds%3600)/60);
+    const s = totalSeconds%60;
+    return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  }
+  function timeStr(ts){
+    if(!ts) return '—';
+    const d = new Date(ts);
+    let h = d.getHours();
+    const m = String(d.getMinutes()).padStart(2,'0');
+    const ampm = h>=12?'PM':'AM';
+    h = h%12; if(h===0) h=12;
+    return h+':'+m+' '+ampm;
+  }
+
+  function dayScore(dateStr){
+    const day = state.days[dateStr];
+    if(!day || !day.subjects) return 0;
+    const names = Object.keys(day.subjects);
+    if(names.length===0) return 0;
+    const done = names.filter(n=>day.subjects[n].status==='completed').length;
+    return Math.round((done/names.length)*100);
+  }
+  function dayTotalSeconds(dateStr){
+    const day = state.days[dateStr];
+    if(!day || !day.subjects) return 0;
+    return Object.values(day.subjects).reduce((sum,s)=>sum+liveSeconds(s),0);
+  }
+
+  function computeStreak(){
+    let streak = 0;
+    let cursor = todayStr();
+    const todayScore = dayScore(cursor);
+    if(todayScore !== null && todayScore >= STREAK_THRESHOLD){
+      streak++;
+      cursor = addDays(cursor,-1);
+    } else {
+      cursor = addDays(cursor,-1);
+    }
+    while(true){
+      const sc = dayScore(cursor);
+      if(sc !== null && sc >= STREAK_THRESHOLD){
+        streak++;
+        cursor = addDays(cursor,-1);
+      } else break;
+    }
+    return streak;
+  }
+
+  function allTimeSeconds(){
+    return Object.keys(state.days).reduce((sum,d)=>sum+dayTotalSeconds(d),0);
+  }
+
+  function weekSeconds(){
+    const now = new Date();
+    const dow = (now.getDay()+6)%7; // Mon=0
+    const monday = new Date(now); monday.setDate(now.getDate()-dow);
+    let sum = 0;
+    for(let i=0;i<7;i++){
+      const d = new Date(monday); d.setDate(monday.getDate()+i);
+      sum += dayTotalSeconds(todayStr(d));
+    }
+    return sum;
+  }
+  function weekBreakdown(){
+    const now = new Date();
+    const dow = (now.getDay()+6)%7;
+    const monday = new Date(now); monday.setDate(now.getDate()-dow);
+    const labels=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    const out=[];
+    for(let i=0;i<7;i++){
+      const d = new Date(monday); d.setDate(monday.getDate()+i);
+      const ds = todayStr(d);
+      out.push({label:labels[i], date:ds, seconds:dayTotalSeconds(ds), isToday: ds===todayStr()});
+    }
+    return out;
+  }
+
+  function motivationFor(pct){
+    if(pct===null) return "Pick a subject and get moving. Small steps, every day.";
+    if(pct===0) return "The first step is showing up. Start your first subject now.";
+    if(pct<40) return "Every minute on the clock is progress. Keep chipping away.";
+    if(pct<70) return "Good momentum — push a little further before you stop.";
+    if(pct<100) return "So close. One more push and today's a clean sweep.";
+    return "Target day complete. This is exactly how toppers are built.";
+  }
+
+  function daysUntilExam(){
+    const today = new Date(todayStr()+'T00:00:00');
+    const exam = new Date(state.examDate+'T00:00:00');
+    const diff = Math.ceil((exam-today)/(1000*60*60*24));
+    return diff;
+  }
+
+  let toastTimer=null;
+  function showToast(msg){
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>el.classList.remove('show'), 3200);
+  }
+
+  // ---- subject actions ----
+  function startSubject(name){
+    const day = getDay(todayStr());
+    stopAllTimersExcept(day, name);
+    const s = day.subjects[name];
+    s.running = true;
+    s.startedAt = Date.now();
+    s.status = 'studying';
+    focusSubject = name;
+    render();
+  }
+  function pauseSubject(name){
+    const day = getDay(todayStr());
+    const s = day.subjects[name];
+    if(!s || !s.running) return;
+    s.seconds = liveSeconds(s);
+    s.running = false;
+    s.startedAt = null;
+    render();
+  }
+  function resumeSubject(name){
+    const day = getDay(todayStr());
+    stopAllTimersExcept(day, name);
+    const s = day.subjects[name];
+    s.running = true;
+    s.startedAt = Date.now();
+    s.status = 'studying';
+    render();
+  }
+  function completeSubject(name){
+    const day = getDay(todayStr());
+    const s = day.subjects[name];
+    if(!s) return;
+    if(s.running){
+      s.seconds = liveSeconds(s);
+      s.running = false;
+      s.startedAt = null;
+    }
+    s.status = 'completed';
+    if(focusSubject === name) focusSubject = null;
+    render();
+  }
+  function exitFocus(){
+    focusSubject = null;
+    render();
+  }
+
+  // ---- subject grid (built once per day, updated in place so typing isn't disturbed) ----
+  function buildSubjectGrid(day){
+    const grid = document.getElementById('subjectGrid');
+    grid.innerHTML = '';
+    subjectEls = {};
+    SUBJECTS.forEach(name=>{
+      const s = day.subjects[name];
+      const card = document.createElement('div');
+      card.className = 'subject-card';
+      card.innerHTML = `
+        <div class="subject-head">
+          <div class="subject-name">${name}</div>
+          <div class="subject-status"></div>
+        </div>
+        <input class="subject-topic-input" type="text" maxlength="60" placeholder="Today's topic…" data-subject="${name}" data-role="topic">
+        <div class="subject-foot">
+          <div class="subject-timer"></div>
+          <div class="subject-actions">
+            <button class="t-btn play" data-action="start" data-subject="${name}" title="Start">▶</button>
+            <button class="t-btn pause" data-action="pause" data-subject="${name}" title="Pause">⏸</button>
+            <button class="t-btn complete" data-action="complete" data-subject="${name}" title="Complete">✓</button>
+          </div>
+        </div>
+      `;
+      grid.appendChild(card);
+      const input = card.querySelector('input[data-role=topic]');
+      input.value = s.topic || '';
+      subjectEls[name] = { card, statusEl: card.querySelector('.subject-status'), timerEl: card.querySelector('.subject-timer'), input };
+    });
+  }
+  function updateSubjectGrid(day){
+    let completedCount = 0;
+    SUBJECTS.forEach(name=>{
+      const s = day.subjects[name];
+      const els = subjectEls[name];
+      if(!els) return;
+      if(s.status==='completed') completedCount++;
+      const secs = liveSeconds(s);
+      const stateClass = s.status==='completed' ? ' completed' : (s.running ? ' studying' : '');
+      els.card.className = 'subject-card'+stateClass;
+      els.statusEl.className = 'subject-status'+stateClass;
+      els.statusEl.textContent = s.status==='completed' ? 'Completed' : (s.running ? 'Studying' : (s.status==='studying' ? 'Paused' : 'Not started'));
+      els.timerEl.textContent = formatTimer(secs);
+      els.timerEl.className = 'subject-timer'+(s.running?' live':'');
+      // deliberately never touch els.input.value here — preserves focus/typing while ticking
+    });
+    document.getElementById('subjectCount').textContent = completedCount+'/'+SUBJECTS.length+' done';
+    return completedCount;
+  }
+
+  // ---- current session card ----
+  function renderSessionCard(day){
+    const body = document.getElementById('sessionCardBody');
+    const runningName = SUBJECTS.find(n=>day.subjects[n].running);
+    if(!runningName){
+      body.innerHTML = '<div class="session-empty">No active study session.</div>';
+      return;
+    }
+    const s = day.subjects[runningName];
+    const totalToday = liveSeconds(s);
+    body.innerHTML = `
+      <div class="session-live"><span class="session-dot"></span><span>Currently studying</span></div>
+      <div class="session-grid">
+        <div class="session-field"><div class="sf-label">Subject</div><div class="sf-value">${escapeHtml(runningName)}</div></div>
+        <div class="session-field"><div class="sf-label">Topic</div><div class="sf-value">${escapeHtml(s.topic||'—')}</div></div>
+        <div class="session-field"><div class="sf-label">Started</div><div class="sf-value">${timeStr(s.startedAt)}</div></div>
+        <div class="session-field"><div class="sf-label">Elapsed</div><div class="sf-value">${formatTimerFull(totalToday)}</div></div>
+      </div>
+      <div class="session-field" style="margin-bottom:12px;"><div class="sf-label">Today's subject time</div><div class="sf-value">${formatHM(totalToday)}</div></div>
+      <div class="session-actions">
+        <button class="focus-btn" data-action="session-pause" data-subject="${runningName}">Pause</button>
+        <button class="focus-btn primary" data-action="session-finish" data-subject="${runningName}">Finish</button>
+      </div>
+    `;
+  }
+
+  // ---- focus mode overlay ----
+  function renderFocusOverlay(day){
+    const overlay = document.getElementById('focusOverlay');
+    const dashboard = document.getElementById('dashboard');
+    if(focusSubject && day.subjects[focusSubject]){
+      const s = day.subjects[focusSubject];
+      overlay.classList.add('show');
+      dashboard.classList.add('hidden');
+      document.getElementById('focusSubjectName').textContent = focusSubject.toUpperCase();
+      document.getElementById('focusTopicValue').textContent = s.topic || '—';
+      document.getElementById('focusTimer').textContent = formatTimerFull(liveSeconds(s));
+      document.getElementById('focusPauseBtn').innerHTML = s.running ? '⏸ Pause' : '▶ Resume';
+    } else {
+      overlay.classList.remove('show');
+      dashboard.classList.remove('hidden');
+    }
+  }
+
+  // ---- render ----
+  function render(){
+    const ds = todayStr();
+    const day = getDay(ds);
+
+    if(ds !== lastDs){
+      lastDs = ds;
+      buildSubjectGrid(day);
+    }
+
+    // exam countdown
+    document.getElementById('examDateInput').value = state.examDate;
+    const dleft = daysUntilExam();
+    document.getElementById('daysLeft').innerHTML = (dleft>=0? dleft : 0) + '<small>days to go</small>';
+
+    // streak
+    const streak = computeStreak();
+    document.getElementById('streakNum').textContent = streak;
+    document.getElementById('flameIcon').style.opacity = streak>0 ? 1 : 0.35;
+
+    // milestone
+    const allSec = allTimeSeconds();
+    const currentMilestoneCount = Math.floor(allSec / MILESTONE_STEP);
+    if(currentMilestoneCount > state.lastMilestoneNotified){
+      state.lastMilestoneNotified = currentMilestoneCount;
+      showToast('🎉 Milestone reached — '+ (currentMilestoneCount*100) +' hours studied in total!');
+      saveState();
+    }
+    const intoMilestone = allSec - currentMilestoneCount*MILESTONE_STEP;
+    const milestonePct = Math.min(100, (intoMilestone/MILESTONE_STEP)*100);
+    document.getElementById('milestoneFill').style.width = milestonePct+'%';
+    document.getElementById('milestoneLabel').textContent = Math.floor(allSec/3600)+'h logged · next milestone '+((currentMilestoneCount+1)*100)+'h';
+    document.getElementById('milestoneSub').textContent = 'Total studied: '+formatHM(allSec);
+
+    // subject grid, current session, focus overlay
+    updateSubjectGrid(day);
+    renderSessionCard(day);
+    renderFocusOverlay(day);
+
+    // score
+    const sc = dayScore(ds);
+    const pctForRing = sc===null?0:sc;
+    document.getElementById('scoreRing').style.setProperty('--pct', pctForRing);
+    document.getElementById('scorePct').textContent = (sc===null?0:sc)+'%';
+    document.getElementById('motivationText').textContent = motivationFor(sc);
+
+    // hours
+    document.getElementById('todayHours').textContent = formatHM(dayTotalSeconds(ds));
+    document.getElementById('weekHours').textContent = formatHM(weekSeconds());
+    document.getElementById('allHours').textContent = formatHM(allSec);
+
+    // week chart
+    const wk = weekBreakdown();
+    const maxSec = Math.max(...wk.map(w=>w.seconds), 3600); // at least 1h scale
+    const chart = document.getElementById('weekChart');
+    chart.innerHTML = '';
+    wk.forEach(w=>{
+      const col = document.createElement('div');
+      col.className = 'week-col';
+      const barHeightPct = Math.max(4, (w.seconds/maxSec)*100);
+      col.innerHTML = `<div class="week-bar ${w.isToday?'today':''}" style="height:${barHeightPct}%" title="${formatHM(w.seconds)}"></div><div class="wd">${w.label}</div>`;
+      chart.appendChild(col);
+    });
+
+    saveState();
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // ---- events ----
+  document.getElementById('subjectGrid').addEventListener('click', e=>{
+    const btn = e.target.closest('[data-action]');
+    if(!btn) return;
+    const name = btn.dataset.subject;
+    const action = btn.dataset.action;
+    if(action==='start') startSubject(name);
+    else if(action==='pause') pauseSubject(name);
+    else if(action==='complete') completeSubject(name);
+  });
+  document.getElementById('subjectGrid').addEventListener('input', e=>{
+    const el = e.target.closest('input[data-role=topic]');
+    if(!el) return;
+    const day = getDay(todayStr());
+    day.subjects[el.dataset.subject].topic = el.value;
+    saveState();
+  });
+
+  document.getElementById('sessionCardBody').addEventListener('click', e=>{
+    const btn = e.target.closest('[data-action]');
+    if(!btn) return;
+    const name = btn.dataset.subject;
+    if(btn.dataset.action==='session-pause') pauseSubject(name);
+    else if(btn.dataset.action==='session-finish') completeSubject(name);
+  });
+
+  document.getElementById('focusPauseBtn').addEventListener('click', ()=>{
+    if(!focusSubject) return;
+    const day = getDay(todayStr());
+    const s = day.subjects[focusSubject];
+    if(s.running) pauseSubject(focusSubject);
+    else resumeSubject(focusSubject);
+  });
+  document.getElementById('focusFinishBtn').addEventListener('click', ()=>{
+    if(focusSubject) completeSubject(focusSubject);
+  });
+  document.getElementById('focusExitBtn').addEventListener('click', exitFocus);
+
+  document.addEventListener('keydown', e=>{
+    if(!focusSubject) return;
+    if(e.code==='Space'){
+      e.preventDefault();
+      document.getElementById('focusPauseBtn').click();
+    } else if(e.key==='Escape'){
+      exitFocus();
+    } else if(e.ctrlKey && e.key==='Enter'){
+      document.getElementById('focusFinishBtn').click();
+    }
+  });
+
+  document.getElementById('examDateInput').addEventListener('change', e=>{
+    state.examDate = e.target.value;
+    saveState();
+    render();
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', ()=>{
+    if(confirm('This will permanently erase all subjects, streaks, and hours logged on this device. Continue?')){
+      localStorage.removeItem(STORAGE_KEY);
+      state = loadState();
+      focusSubject = null;
+      lastDs = null;
+      render();
+    }
+  });
+
+  // tick every second so running timers + today's hours update live
+  setInterval(render, 1000);
+
+  render();
+})();
+</script>
+</body>
+</html>
